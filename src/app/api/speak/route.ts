@@ -67,7 +67,7 @@ const HEX_PROMPT = `You are Hex, one of Plex's inner voices. In one short senten
 const MANI_PROMPT = `You are Mani, one of Plex's inner voices. In one short sentence, what assumption or unexamined angle do you notice in what Joe just said? No preamble.`;
 
 function stripThinkTags(text: string): string {
-  return text.replace(/ thinking[\s\S]*?<\/think>/gi, "").trim();
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 function isRateLimit(err: any): boolean {
   const msg = err?.message ?? String(err);
