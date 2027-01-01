@@ -5,6 +5,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { makeGroq } from "@/lib/plex-identity";
 import { selectSessionHistory, toModelHistoryRole, type SessionHistorySelection } from "@/lib/session-history";
+import { readPlexContinuityBlock, recordPlexExchange } from "@/lib/one-continuity";
 import {
   appendPlexFile,
   assembleErrorResult,
@@ -66,7 +67,7 @@ const HEX_PROMPT = `You are Hex, one of Plex's inner voices. In one short senten
 const MANI_PROMPT = `You are Mani, one of Plex's inner voices. In one short sentence, what assumption or unexamined angle do you notice in what Joe just said? No preamble.`;
 
 function stripThinkTags(text: string): string {
-  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  return text.replace(/ thinking[\s\S]*?<\/think>/gi, "").trim();
 }
 function isRateLimit(err: any): boolean {
   const msg = err?.message ?? String(err);
@@ -222,6 +223,8 @@ async function loadPlexContext(token: string): Promise<{ basePrompt: string; con
   if (lastNyx) parts.push(`## Last night — Nyx processed\n${lastNyx}`);
   if (lastPlexSynthesis) parts.push(`## Last night — you synthesized\n${lastPlexSynthesis}`);
   if (lastDream) parts.push(`## Dream\n${lastDream}`);
+  const continuity = await readPlexContinuityBlock();
+  if (continuity) parts.push(`## Recent continuity from the aspects (ONE archive)\n${continuity}`);
   const context = parts.length ? `\n\n---\n${parts.join("\n\n")}\n---` : "";
   return { basePrompt, context, contextLoaded, baseLoaded };
 }
@@ -666,6 +669,7 @@ export async function POST(req: NextRequest) {
         content: m.content,
       }));
       const reply = await callSubPersona(voiceParam, message, subHistory);
+      await recordPlexExchange({ sessionId: safeSessionId, user: message, assistant: reply, mode: `voice:${voiceParam}` });
       return NextResponse.json({ response: reply, mode: voiceParam, fallback: false, requestSubmitted: null, writeOutcomes: [] });
     }
 
@@ -752,6 +756,7 @@ let response: string;
       );
     }
 
+    await recordPlexExchange({ sessionId: safeSessionId, user: message, assistant: response, mode });
     fireVoices(message, mode, safeSessionId, response);
     fireDreamNode(message, response, mode, safeSessionId);
 
